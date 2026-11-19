@@ -115,6 +115,26 @@ class TestKWIC:
     def test_empty_text(self):
         assert kwic("", "слово", window=1) == []
 
+    def test_numbers_in_context(self):
+        text = "Был уже вечер, и ровно за 5 часов мы отмахали более 120 км."
+        res = kwic(text, "часов", window=5)
+        assert len(res) == 1
+        assert "5" in res[0]['left']
+        assert "120" in res[0]['right']
+
+    def test_punctuation_preserved(self):
+        text = "один, два, три, четыре"
+        res = kwic(text, "три", window=2)
+        assert len(res) == 1
+        assert "два," in res[0]['left']     
+        assert "четыре" in res[0]['right']
+
+    def test_numbers_searchable(self):
+        text = "встреча в 12 часов"
+        res = kwic(text, "12", window=1)
+        assert len(res) == 1
+        assert res[0]['match'] == "12"
+
 
 class TestCollocations:
     def test_bigrams(self):
