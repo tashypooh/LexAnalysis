@@ -167,15 +167,25 @@ def lexical_metrics(counts) -> dict:
 
 _TOKEN_RE = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*", re.UNICODE)
 
+_KWIC_TOKEN_RE = re.compile(r"[^\W_]+(?:-[^\W_]+)*", re.UNICODE)
+
 
 def tokenize(text: str):
     """Возвращает список (start_pos, word)."""
     return [(m.start(), m.group()) for m in _TOKEN_RE.finditer(text)]
 
+def kwic_tokenize(text: str):
+    """Возвращает список (start_pos, word)."""
+    return [(m.start(), m.group()) for m in _KWIC_TOKEN_RE.finditer(text)]
+
 
 def kwic(text: str, query: str, window: int = 5,
          case_sensitive: bool = False, max_results: int = 500):
-    """Вхождения query в text с контекстом ±window слов."""
+    """Вхождения query в text с контекстом ±window слов.
+
+    Контекст — «сырой» срез исходного текста, поэтому числа,
+    знаки препинания и прочие не-токенные символы сохраняются.
+    """
     tokens = tokenize(text)
     if not tokens:
         return []
@@ -188,15 +198,22 @@ def kwic(text: str, query: str, window: int = 5,
         if ww == q:
             matches.append(i)
 
+    n = len(tokens)
     results = []
     for i in matches[:max_results]:
-        left = ' '.join(words[max(0, i - window):i])
-        right = ' '.join(words[i + 1:i + 1 + window])
+        left_idx = max(0, i - window)
+        right_idx = min(n, i + window + 1)
+
+        match_start = tokens[i][0]
+        match_end = match_start + len(tokens[i][1])
+        left_start = tokens[left_idx][0]
+        right_end = tokens[right_idx - 1][0] + len(tokens[right_idx - 1][1])
+
         results.append({
-            'left': left,
-            'match': words[i],
-            'right': right,
-            'char_pos': tokens[i][0],
+            'left': text[left_start:match_start].strip(),
+            'match': text[match_start:match_end],
+            'right': text[match_end:right_end].strip(),
+            'char_pos': match_start,
             'token_index': i,
         })
     return results

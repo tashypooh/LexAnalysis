@@ -15,6 +15,7 @@ from PyQt5.QtWidgets import (
     QMessageBox, QFrame, QRadioButton, QDialog, QDialogButtonBox,
     QTableWidget, QTableWidgetItem, QHeaderView, QComboBox,
     QLineEdit, QSpinBox, QScrollArea, QTabWidget, QCheckBox,
+    QSizePolicy, QAbstractItemView,
 )
 from PyQt5.QtCore import Qt
 from PyQt5.QtGui import QFont, QPixmap, QFontDatabase
@@ -47,50 +48,82 @@ def _contrast_text(hex_bg):
     L = 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b)
     return 'white' if L < 0.3 else '#2D3A47'
 
+REF_W, REF_H = 1920, 1000
 
+
+class ScalableImageLabel(QLabel):
+        """QLabel, который сам масштабирует pixmap под свой размер, сохраняя пропорции."""
+
+        def __init__(self, parent=None):
+            super().__init__(parent)
+            self._orig = QPixmap()
+            self.setAlignment(Qt.AlignCenter)
+            self.setMinimumSize(80, 80)
+            self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+
+        def set_original(self, pixmap: QPixmap):
+            self._orig = pixmap
+            self._rescale()
+    
+        def resizeEvent(self, event):
+            super().resizeEvent(event)
+            self._rescale()
+
+        def _rescale(self):
+            if self._orig.isNull():
+                return
+            w, h = self.width(), self.height()
+            if w < 2 or h < 2:
+                return
+#            w = min(w, 1800)
+#            h = min(h, 1500)
+            super().setPixmap(
+                self._orig.scaled(w, h, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            )
+        
 # ---------- Переводы ----------
 I18N = {
     'ru': {
         'window_title': 'LexAnalysis',
         'app_title': '─── LexAnalysis ───',
-        'theme_light': '☀️ Светлая',
-        'theme_dark': '🌙 Тёмная',
+        'theme_light': '☀',
+        'theme_dark': '🌙',
         'result_placeholder': 'Результаты будут отображаться здесь',
         'lang_ru': 'RU',
         'lang_en': 'EN',
-        'stats_group': '📈 Статистика',
+        'stats_group': 'Статистика',
         'stat_total': 'Всего слов {}: {}',
         'stat_unique': 'Уникальных слов {}: {}',
         'stat_most_freq': 'Наиболее частотное слово {}: {}',
-        'tab_overview': '📊 Обзор',
-        'tab_comparison': '🔬 Сравнение',
-        'tab_metrics': '📐 Метрики',
-        'tab_contexts': '📖 Контексты',
-        'load_group': '📂 Загрузка данных',
-        'radio_ancient': '📜 Рукопись',
-        'radio_modern': '📖 Другое',
+        'tab_overview': 'Обзор',
+        'tab_comparison': 'Сравнение',
+        'tab_metrics': 'Метрики',
+        'tab_contexts': 'Контексты',
+        'load_group': 'Загрузка данных',
+        'radio_ancient': 'Рукопись',
+        'radio_modern': 'Другое',
         'btn_load_1': 'Загрузить файл 1',
         'btn_load_2': 'Загрузить файл 2',
-        'btn_export_xlsx': '💾 Выгрузить в Excel',
+        'btn_export_xlsx': 'Выгрузить в Excel',
         'file_not_loaded': 'Файл {} не загружен',
         'file_loaded_with_text': '✅ {} (текст сохранён)',
         'file_loaded_no_text': '✅ {} (только таблица)',
-        'file_error': '❌ Ошибка загрузки',
-        'clouds_group': '☁️ Облака слов',
+        'file_error': 'Ошибка загрузки',
+        'clouds_group': 'Облака слов',
         'choose_file': 'Выберите файл:',
         'file_1': 'Файл 1',
         'file_2': 'Файл 2',
-        'cloud_all': '🌥️ Все слова',
-        'cloud_unique': '⭐ Уникальные слова',
-        'cloud_compare': '📊 Сравнительное облако',
-        'graphs_group': '📊 Графики',
+        'cloud_all': 'Все слова',
+        'cloud_unique': 'Уникальные слова',
+        'cloud_compare': 'Сравнительное облако',
+        'graphs_group': 'Графики',
         'graph_pie': 'Общее количество слов',
         'graph_bar': 'Уникальные и общие слова',
         'graph_top': 'Топ-10 частотных слов',
         'graph_zipf': 'Сравнение ранга и частоты',
         'graph_hist': 'Гистограмма распределения',
         'graph_rank': 'Разница в частоте',
-        'comparison_group': '🔬 Сравнительный анализ частот',
+        'comparison_group': 'Сравнительный анализ частот',
         'comparison_info': (
             'Сравнивает частоты слов в двух файлах с помощью:\n'
             '• Log-likelihood (G²) — стандарт корпусной лингвистики\n'
@@ -98,20 +131,20 @@ I18N = {
             '• log₂ ratio — величина различия (сглаживание add-0.5)\n\n'
             'Значимые различия (LL ≥ 3.84, p < 0.05) помечаются.'
         ),
-        'btn_comparison': '🔬 Показать сравнение (LL / χ² / log-ratio)',
-        'metrics_group': '📐 Лексическое разнообразие',
+        'btn_comparison': 'Показать сравнение (LL / χ² / log-ratio)',
+        'metrics_group': 'Лексическое разнообразие',
         'metrics_info': (
             'TTR зависит от длины текста — сравнивать напрямую нельзя.\n'
             'Herdan (ln V / ln N) и Guiraud (V / √N) — нормированные метрики.\n'
             'Simpson diversity и Shannon entropy — чем выше, тем разнообразнее.'
         ),
-        'btn_metrics': '📐 Показать метрики',
-        'contexts_source_group': '📄 Исходные тексты (для KWIC и коллокаций)',
+        'btn_metrics': 'Показать метрики',
+        'contexts_source_group': 'Исходные тексты (для KWIC и коллокаций)',
         'source_loaded': '✅ {} ({:,} симв.)',
         'source_not_loaded': 'Текст {} не загружен',
-        'kwic_group': '🔍 KWIC — контексты слова',
+        'kwic_group': 'KWIC — контексты слова',
         'kwic_info': 'Показывает вхождения слова с контекстом ±N слов. Использует уже загруженные .txt файлы.',
-        'btn_kwic': '🔍 Показать KWIC',
+        'btn_kwic': 'Показать KWIC',
         'kwic_word': 'Слово:',
         'kwic_window': 'Окно (слов):',
         'kwic_source': 'Источник:',
@@ -121,9 +154,9 @@ I18N = {
         'kwic_word_required': 'Введите слово',
         'kwic_context_col': 'Контекст',
         'kwic_position_col': 'Позиция',
-        'coll_group': '🔗 Коллокации (биграммы, триграммы)',
+        'coll_group': 'Коллокации (биграммы, триграммы)',
         'coll_info': 'Устойчивые словосочетания, отранжированные по PMI или t-score. Использует уже загруженные .txt файлы.',
-        'btn_coll': '🔗 Показать коллокации',
+        'btn_coll': 'Показать коллокации',
         'coll_n': 'n-грамма:',
         'coll_bigrams': 'Биграммы (n=2)',
         'coll_trigrams': 'Триграммы (n=3)',
@@ -170,7 +203,7 @@ I18N = {
         'status_up1': '↑ в 1',
         'status_up2': '↑ во 2',
         'status_approx': '≈',
-        'export_btn': '💾 Экспорт в Excel',
+        'export_btn': 'Экспорт в Excel',
         'close_btn': 'Закрыть',
         'metric_col': 'Метрика',
         'metric_N': 'Всего токенов (N)',
@@ -184,44 +217,44 @@ I18N = {
     'en': {
         'window_title': 'LexAnalysis',
         'app_title': '─── LexAnalysis ───',
-        'theme_light': '☀️ Light',
-        'theme_dark': '🌙 Dark',
+        'theme_light': '☀',
+        'theme_dark': '🌙',
         'result_placeholder': 'Results will be displayed here',
         'lang_ru': 'RU',
         'lang_en': 'EN',
-        'stats_group': '📈 Statistics',
+        'stats_group': 'Statistics',
         'stat_total': 'Total words {}: {}',
         'stat_unique': 'Unique words {}: {}',
         'stat_most_freq': 'Most frequent word {}: {}',
-        'tab_overview': '📊 Overview',
-        'tab_comparison': '🔬 Comparison',
-        'tab_metrics': '📐 Metrics',
-        'tab_contexts': '📖 Contexts',
-        'load_group': '📂 Load data',
-        'radio_ancient': '📜 Manuscript',
-        'radio_modern': '📖 Other',
+        'tab_overview': 'Overview',
+        'tab_comparison': 'Comparison',
+        'tab_metrics': 'Metrics',
+        'tab_contexts': 'Contexts',
+        'load_group': 'Load data',
+        'radio_ancient': 'Manuscript',
+        'radio_modern': 'Other',
         'btn_load_1': 'Load file 1',
         'btn_load_2': 'Load file 2',
-        'btn_export_xlsx': '💾 Export to Excel',
+        'btn_export_xlsx': 'Export to Excel',
         'file_not_loaded': 'File {} not loaded',
         'file_loaded_with_text': '✅ {} (text saved)',
         'file_loaded_no_text': '✅ {} (table only)',
-        'file_error': '❌ Load error',
-        'clouds_group': '☁️ Word clouds',
+        'file_error': 'Load error',
+        'clouds_group': 'Word clouds',
         'choose_file': 'Choose file:',
         'file_1': 'File 1',
         'file_2': 'File 2',
-        'cloud_all': '🌥️ All words',
-        'cloud_unique': '⭐ Unique words',
-        'cloud_compare': '📊 Comparative cloud',
-        'graphs_group': '📊 Charts',
+        'cloud_all': 'All words',
+        'cloud_unique': 'Unique words',
+        'cloud_compare': 'Comparative cloud',
+        'graphs_group': 'Charts',
         'graph_pie': 'Total words',
         'graph_bar': 'Unique and shared words',
         'graph_top': 'Top-10 frequent words',
         'graph_zipf': 'Rank vs frequency comparison',
         'graph_hist': 'Frequency histogram',
         'graph_rank': 'Frequency difference',
-        'comparison_group': '🔬 Frequency comparison',
+        'comparison_group': 'Frequency comparison',
         'comparison_info': (
             'Compares word frequencies in two files using:\n'
             '• Log-likelihood (G²) — corpus linguistics standard\n'
@@ -229,20 +262,20 @@ I18N = {
             '• log₂ ratio — magnitude of difference (add-0.5 smoothing)\n\n'
             'Significant differences (LL ≥ 3.84, p < 0.05) are marked.'
         ),
-        'btn_comparison': '🔬 Show comparison (LL / χ² / log-ratio)',
-        'metrics_group': '📐 Lexical diversity',
+        'btn_comparison': 'Show comparison (LL / χ² / log-ratio)',
+        'metrics_group': 'Lexical diversity',
         'metrics_info': (
             'TTR depends on text length — not directly comparable.\n'
             'Herdan (ln V / ln N) and Guiraud (V / √N) — normalized metrics.\n'
             'Simpson diversity and Shannon entropy — higher = more diverse.'
         ),
-        'btn_metrics': '📐 Show metrics',
-        'contexts_source_group': '📄 Source texts (for KWIC and collocations)',
+        'btn_metrics': 'Show metrics',
+        'contexts_source_group': 'Source texts (for KWIC and collocations)',
         'source_loaded': '✅ {} ({:,} chars)',
         'source_not_loaded': 'Text {} not loaded',
-        'kwic_group': '🔍 KWIC — word contexts',
+        'kwic_group': 'KWIC — word contexts',
         'kwic_info': 'Shows word occurrences with ±N words of context. Uses already loaded .txt files.',
-        'btn_kwic': '🔍 Show KWIC',
+        'btn_kwic': 'Show KWIC',
         'kwic_word': 'Word:',
         'kwic_window': 'Window (words):',
         'kwic_source': 'Source:',
@@ -252,9 +285,9 @@ I18N = {
         'kwic_word_required': 'Enter a word',
         'kwic_context_col': 'Context',
         'kwic_position_col': 'Position',
-        'coll_group': '🔗 Collocations (bigrams, trigrams)',
+        'coll_group': 'Collocations (bigrams, trigrams)',
         'coll_info': 'Stable word combinations ranked by PMI or t-score. Uses already loaded .txt files.',
-        'btn_coll': '🔗 Show collocations',
+        'btn_coll': 'Show collocations',
         'coll_n': 'n-gram:',
         'coll_bigrams': 'Bigrams (n=2)',
         'coll_trigrams': 'Trigrams (n=3)',
@@ -301,7 +334,7 @@ I18N = {
         'status_up1': '↑ in 1',
         'status_up2': '↑ in 2',
         'status_approx': '≈',
-        'export_btn': '💾 Export to Excel',
+        'export_btn': 'Export to Excel',
         'close_btn': 'Close',
         'metric_col': 'Metric',
         'metric_N': 'Total tokens (N)',
@@ -372,6 +405,9 @@ class WordCloudApp(QMainWindow):
         self.is_ancient = True
         self.theme = 'light'
         self.lang = 'ru'
+        self._scale = 1.0
+        self._applied_scale = None
+
         self.morph = pymorphy3.MorphAnalyzer()
 
         self._load_fonts()
@@ -399,26 +435,89 @@ class WordCloudApp(QMainWindow):
 
     def tr_(self, key):
         return I18N.get(self.lang, I18N['ru']).get(key, key)
-
-    def _btn_style(self, bg, hover):
-        text = _contrast_text(bg)
-        return f"""
+    
+    def _style_btn(self, btn, kind, scale=None):
+        if scale is None:
+            scale = self._scale
+        bg, hover = BTN.get(kind, BTN['neutral'])
+        btn.setProperty('btn_kind', kind)   # чтобы _apply_scale знал тип
+        text_color = _contrast_text(bg)
+        pad = max(3, int(round(8 * scale)))
+        radius = max(3, int(round(8 * scale)))
+        fsz = max(9, int(round(14 * scale)))
+        btn.setStyleSheet(f"""
             QPushButton {{
                 background-color: {bg};
-                color: {text};
-                border-radius: 8px;
-                padding: 8px;
-                font-size: 14px;
+                color: {text_color};
+                border-radius: {radius}px;
+                padding: {pad}px;
+                font-size: {fsz}px;
                 font-weight: bold;
             }}
             QPushButton:hover {{
                 background-color: {hover};
             }}
-        """
+        """)
+   
+    def _current_scale(self):
+        if self.isMaximized() or self.isFullScreen():
+            screen = self.screen() or QApplication.primaryScreen()
+            if screen is not None:
+                sz = screen.size()
+                return min(sz.width() / REF_W, sz.height() / REF_H)
+        return min(self.width() / REF_W, self.height() / REF_H)
 
-    def _btn_pair(self, kind):
-        bg, hover = BTN.get(kind, BTN['neutral'])
-        return self._btn_style(bg, hover)
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        s = self._current_scale()
+        if self._applied_scale is None or abs(s - self._applied_scale) > 0.05:
+            self._applied_scale = s
+            self._apply_scale(s)
+
+    def _apply_scale(self, s):
+        self._scale = s
+        self.set_style()
+        if hasattr(self, 'title_label'):
+            self.title_label.setFont(QFont(self.font_ui, max(8, int(round(26 * s))), QFont.Bold))
+        for gb in self.findChildren(QGroupBox):
+            f = gb.font()
+            f.setPointSizeF(max(6.0, 12.0 * s))
+            f.setBold(True)
+            gb.setFont(f)
+        for lbl in self.findChildren(QLabel):
+            if lbl is getattr(self, 'title_label', None):
+                continue
+            if lbl is getattr(self, 'result_label', None):
+                continue
+            if isinstance(lbl, ScalableImageLabel):
+                continue
+            f = lbl.font()
+            f.setPointSizeF(max(6.0, 10.0 * s))
+            lbl.setFont(f)
+        for w in self.findChildren(QRadioButton) + self.findChildren(QCheckBox):
+            f = w.font()
+            f.setPointSizeF(max(6.0, 10.0 * s))
+            w.setFont(f)
+        for btn in self.findChildren(QPushButton):
+            kind = btn.property('btn_kind')
+            if kind:
+                self._style_btn(btn, kind, s)
+            else:
+                f = btn.font()
+                f.setPointSizeF(max(6.0, 10.0 * s))
+                btn.setFont(f)
+        if hasattr(self, 'result_label'):
+            T = THEMES[self.theme]
+            self.result_label.setStyleSheet(f"""
+                QLabel {{
+                    background-color: {T['result_bg']};
+                    border: 2px dashed {T['result_border']};
+                    border-radius: {max(6, int(round(10 * s)))}px;
+                    padding: {max(8, int(round(20 * s)))}px;
+                    font-size: {max(10, int(round(20 * s)))}px;
+                    color: {T['result_text']};
+                }}
+            """)
 
     def _group_style(self, color_key, font_size=12):
         T = THEMES[self.theme]
@@ -464,8 +563,8 @@ class WordCloudApp(QMainWindow):
         switchers.addWidget(self.radio_theme_light)
         switchers.addWidget(self.radio_theme_dark)
         switchers.addWidget(QLabel("   |   "))
-        self.radio_lang_ru = QRadioButton("🇷🇺 " + self.tr_('lang_ru'))
-        self.radio_lang_en = QRadioButton("🇬🇧 " + self.tr_('lang_en'))
+        self.radio_lang_ru = QRadioButton(self.tr_('lang_ru'))
+        self.radio_lang_en = QRadioButton(self.tr_('lang_en'))
         self.radio_lang_ru.setChecked(self.lang == 'ru')
         self.radio_lang_en.setChecked(self.lang == 'en')
         self.radio_lang_ru.toggled.connect(lambda c: c and self._change_language('ru'))
@@ -490,32 +589,22 @@ class WordCloudApp(QMainWindow):
         # Дополнительно: qproperty-expanding в QSS (см. set_style)
         self.tabs.tabBar().setExpanding(True)
         self.tabs.tabBar().setDrawBase(False)
-        content_layout.addWidget(self.tabs, 3)
+        content_layout.addWidget(self.tabs, 1)
 
         right_panel = QWidget()
         right_panel.setStyleSheet(f"background-color: {THEMES[self.theme]['window_bg']};")
         right_layout = QVBoxLayout(right_panel)
-        image_label = QLabel()
+
+        image_label = ScalableImageLabel()
+#        image_label.setMaximumSize(1200, 1000)
         pixmap = QPixmap(resource_path("kirill_and_mephodius.jpg"))
         if not pixmap.isNull():
-            scaled = pixmap.scaled(1200, 1000, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-            image_label.setPixmap(scaled)
-            image_label.setAlignment(Qt.AlignCenter)
-            right_layout.addWidget(image_label)
+            image_label.set_original(pixmap)
+            right_layout.addWidget(image_label, 6)
+            
         self.result_label = QLabel(self.tr_('result_placeholder'))
         self.result_label.setAlignment(Qt.AlignCenter)
-        self.result_label.setStyleSheet(f"""
-            QLabel {{
-                background-color: {THEMES[self.theme]['result_bg']};
-                border: 2px dashed {THEMES[self.theme]['result_border']};
-                border-radius: 10px;
-                padding: 20px;
-                font-size: 20px;
-                color: {THEMES[self.theme]['result_text']};
-            }}
-        """)
-        right_layout.addWidget(self.result_label)
-        right_layout.addStretch()
+        right_layout.addWidget(self.result_label, 1)
         content_layout.addWidget(right_panel, 2)
         main_layout.addLayout(content_layout)
 
@@ -573,7 +662,6 @@ class WordCloudApp(QMainWindow):
         type_layout = QHBoxLayout(type_group)
         self.radio_ancient = QRadioButton(self.tr_('radio_ancient'))
         self.radio_modern = QRadioButton(self.tr_('radio_modern'))
-        # Шрифт как у кнопок (~10pt ≈ 14px)
         self.radio_ancient.setFont(QFont(self.font_ui, 10))
         self.radio_modern.setFont(QFont(self.font_ui, 10))
         self.radio_ancient.setChecked(True)
@@ -584,7 +672,7 @@ class WordCloudApp(QMainWindow):
 
         self.load_btn1 = QPushButton(self.tr_('btn_load_1'))
         self.load_btn1.clicked.connect(lambda: self.load_file(1))
-        self.load_btn1.setStyleSheet(self._btn_pair('load'))
+        self._style_btn(self.load_btn1, 'load')
         v.addWidget(self.load_btn1)
         self.file_label1 = QLabel(self.tr_('file_not_loaded').format(1))
         self.file_label1.setStyleSheet("color: #e74c3c; padding: 1px; font-style: italic;")
@@ -592,7 +680,7 @@ class WordCloudApp(QMainWindow):
 
         self.load_btn2 = QPushButton(self.tr_('btn_load_2'))
         self.load_btn2.clicked.connect(lambda: self.load_file(2))
-        self.load_btn2.setStyleSheet(self._btn_pair('load'))
+        self._style_btn(self.load_btn2, 'load')
         v.addWidget(self.load_btn2)
         self.file_label2 = QLabel(self.tr_('file_not_loaded').format(2))
         self.file_label2.setStyleSheet("color: #e74c3c; padding: 1px; font-style: italic;")
@@ -600,7 +688,7 @@ class WordCloudApp(QMainWindow):
 
         self.export_btn = QPushButton(self.tr_('btn_export_xlsx'))
         self.export_btn.clicked.connect(self.export_to_excel)
-        self.export_btn.setStyleSheet(self._btn_pair('load'))
+        self._style_btn(self.export_btn, 'load')
         v.addWidget(self.export_btn)
 
         g.setLayout(v)
@@ -632,7 +720,7 @@ class WordCloudApp(QMainWindow):
         ]:
             btn = QPushButton(text)
             btn.clicked.connect(handler)
-            btn.setStyleSheet(self._btn_pair('cloud'))
+            self._style_btn(btn, 'cloud')
             v.addWidget(btn)
         g.setLayout(v)
         layout.addWidget(g)
@@ -651,7 +739,7 @@ class WordCloudApp(QMainWindow):
         ]:
             btn = QPushButton(text)
             btn.clicked.connect(handler)
-            btn.setStyleSheet(self._btn_pair('graph'))
+            self._style_btn(btn, 'graph')
             v.addWidget(btn)
         g.setLayout(v)
         layout.addWidget(g)
@@ -659,7 +747,7 @@ class WordCloudApp(QMainWindow):
         layout.addStretch()
         info_btn = QPushButton(self.tr_('btn_about'))
         info_btn.clicked.connect(self.show_info)
-        info_btn.setStyleSheet(self._btn_pair('neutral'))
+        self._style_btn(info_btn, 'neutral')
         layout.addWidget(info_btn)
         return scroll
 
@@ -676,7 +764,7 @@ class WordCloudApp(QMainWindow):
         v.addWidget(info)
         btn = QPushButton(self.tr_('btn_comparison'))
         btn.clicked.connect(self.show_comparison_table)
-        btn.setStyleSheet(self._btn_pair('comparison'))
+        self._style_btn(btn, 'comparison')
         v.addWidget(btn)
         g.setLayout(v)
         layout.addWidget(g)
@@ -696,7 +784,7 @@ class WordCloudApp(QMainWindow):
         v.addWidget(info)
         btn = QPushButton(self.tr_('btn_metrics'))
         btn.clicked.connect(self.show_metrics_dialog)
-        btn.setStyleSheet(self._btn_pair('metrics'))
+        self._style_btn(btn, 'metrics')
         v.addWidget(btn)
         g.setLayout(v)
         layout.addWidget(g)
@@ -737,7 +825,7 @@ class WordCloudApp(QMainWindow):
         v.addWidget(info)
         btn = QPushButton(self.tr_('btn_kwic'))
         btn.clicked.connect(self.show_kwic_dialog)
-        btn.setStyleSheet(self._btn_pair('kwic'))
+        self._style_btn(btn, 'kwic')
         v.addWidget(btn)
         g.setLayout(v)
         layout.addWidget(g)
@@ -752,7 +840,7 @@ class WordCloudApp(QMainWindow):
         v.addWidget(info)
         btn = QPushButton(self.tr_('btn_coll'))
         btn.clicked.connect(self.show_collocations_dialog)
-        btn.setStyleSheet(self._btn_pair('coll'))
+        self._style_btn(btn, 'coll')
         v.addWidget(btn)
         g.setLayout(v)
         layout.addWidget(g)
@@ -761,6 +849,11 @@ class WordCloudApp(QMainWindow):
         return scroll
 
     def set_style(self):
+        s = getattr(self, '_scale', 1.0)
+        tab_fs    = max(9,  int(round(13 * s)))
+        tab_pv    = max(4,  int(round(8  * s)))
+        tab_ph    = max(6,  int(round(12 * s)))
+        tab_minw  = max(60, int(round(100 * s)))
         T = THEMES[self.theme]
         f = self.font_ui
         self.setStyleSheet(f"""
@@ -771,6 +864,20 @@ class WordCloudApp(QMainWindow):
             QLabel {{ font-family: '{f}', Libron, sans-serif;
                       color: {T['text']}; }}
             QPushButton {{ font-family: '{f}', Libron, sans-serif; }}
+            QDialogButtonBox QPushButton {{
+                background-color: {T['input_bg']};
+                color: {T['input_text']};
+                border: 1px solid {T['divider']};
+                border-radius: 6px;
+                padding: 6px 16px;
+                min-width: 80px;
+                font-weight: bold; }}
+            QDialogButtonBox QPushButton:hover {{
+                background-color: {T['tab_selected_bg']};
+                color: {T['tab_selected_text']}; }}
+            QDialogButtonBox QPushButton:pressed {{
+                background-color: {T['tab_selected_bg']};
+                color: {T['tab_selected_text']}; }}
             QRadioButton {{ font-family: '{f}', Libron, sans-serif;
                             color: {T['text']}; }}
             QCheckBox {{ color: {T['text']};
@@ -813,12 +920,15 @@ class WordCloudApp(QMainWindow):
                 qproperty-expanding: true;
                 qproperty-drawBase: false;
             }}
-            QTabBar::tab {{ background-color: {T['tab_bg']};
-                            color: {T['text']};
-                            padding: 8px 12px; font-weight: bold;
-                            font-size: 13px;
-                            font-family: '{f}', Libron, sans-serif;
-                            min-width: 100px; }}
+            QTabBar::tab {{
+                background-color: {T['tab_bg']};
+                color: {T['text']};
+                padding: {tab_pv}px {tab_ph}px;
+                font-weight: bold;
+                font-size: {tab_fs}px;
+                font-family: '{f}', Libron, sans-serif;
+                min-width: {tab_minw}px;
+            }}
             QTabBar::tab:selected {{ background-color: {T['tab_selected_bg']};
                                      color: {T['tab_selected_text']}; }}
             QScrollArea {{ background-color: {T['window_bg']}; border: none; }}
@@ -849,12 +959,12 @@ class WordCloudApp(QMainWindow):
             old.setParent(None)
             old.deleteLater()
         self._build_ui()
-        self.set_style()
         if hasattr(self, 'tabs'):
             self.tabs.tabBar().setExpanding(True)
         self._refresh_labels()
         if hasattr(self, 'tabs'):
             self.tabs.setCurrentIndex(min(current_tab, self.tabs.count() - 1))
+        self._apply_scale(self._scale)
 
     def _refresh_labels(self):
         for num in (1, 2):
@@ -1082,7 +1192,7 @@ class WordCloudApp(QMainWindow):
         layout.addWidget(canvas)
         close_btn = QPushButton(self.tr_('close_btn'))
         close_btn.clicked.connect(win.close)
-        close_btn.setStyleSheet(self._btn_pair('close'))
+        self._style_btn(close_btn, 'close')
         layout.addWidget(close_btn)
         win.show()
 
@@ -1131,7 +1241,7 @@ class WordCloudApp(QMainWindow):
         layout.addWidget(canvas)
         close_btn = QPushButton(self.tr_('close_btn'))
         close_btn.clicked.connect(win.close)
-        close_btn.setStyleSheet(self._btn_pair('close'))
+        self._style_btn(close_btn, 'close')
         layout.addWidget(close_btn)
         win.show()
 
@@ -1152,7 +1262,7 @@ class WordCloudApp(QMainWindow):
         layout.addWidget(canvas)
         close_btn = QPushButton(self.tr_('close_btn'))
         close_btn.clicked.connect(win.close)
-        close_btn.setStyleSheet(self._btn_pair('close'))
+        self._style_btn(close_btn, 'close')
         layout.addWidget(close_btn)
         win.show()
 
@@ -1205,7 +1315,7 @@ class WordCloudApp(QMainWindow):
         layout.addWidget(canvas)
         close_btn = QPushButton(self.tr_('close_btn'))
         close_btn.clicked.connect(win.close)
-        close_btn.setStyleSheet(self._btn_pair('close'))
+        self._style_btn(close_btn, 'close')
         layout.addWidget(close_btn)
         win.show()
 
@@ -1328,6 +1438,7 @@ class WordCloudApp(QMainWindow):
         table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         for i in range(1, len(headers)):
             table.horizontalHeader().setSectionResizeMode(i, QHeaderView.ResizeToContents)
+        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         layout.addWidget(table)
 
         def populate():
@@ -1368,11 +1479,11 @@ class WordCloudApp(QMainWindow):
         btn_row = QHBoxLayout()
         export_btn = QPushButton(self.tr_('export_btn'))
         export_btn.clicked.connect(lambda: self._export_comparison(rows))
-        export_btn.setStyleSheet(self._btn_pair('comparison'))
+        self._style_btn(export_btn, 'comparison')
         btn_row.addWidget(export_btn)
         close_btn = QPushButton(self.tr_('close_btn'))
         close_btn.clicked.connect(dialog.accept)
-        close_btn.setStyleSheet(self._btn_pair('close2'))
+        self._style_btn(close_btn, 'close2')
         btn_row.addWidget(close_btn)
         layout.addLayout(btn_row)
         dialog.exec_()
@@ -1415,6 +1526,7 @@ class WordCloudApp(QMainWindow):
         table.setHorizontalHeaderLabels(
             [self.tr_('metric_col'), self.tr_('file_1'), self.tr_('file_2')])
         table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         table.setRowCount(len(metrics))
         for i, (key, label, is_float) in enumerate(metrics):
             table.setItem(i, 0, QTableWidgetItem(label))
@@ -1428,7 +1540,7 @@ class WordCloudApp(QMainWindow):
         layout.addWidget(expl)
         close_btn = QPushButton(self.tr_('close_btn'))
         close_btn.clicked.connect(dialog.accept)
-        close_btn.setStyleSheet(self._btn_pair('close2'))
+        self._style_btn(close_btn, 'close2')
         layout.addWidget(close_btn)
         dialog.exec_()
 
@@ -1459,7 +1571,7 @@ class WordCloudApp(QMainWindow):
             source_combo.addItem(self.tr_('file_2'), 2)
         form.addWidget(source_combo)
         search_btn = QPushButton(self.tr_('kwic_search'))
-        search_btn.setStyleSheet(self._btn_pair('kwic'))
+        self._style_btn(search_btn, 'kwic')
         form.addWidget(search_btn)
         layout.addLayout(form)
 
@@ -1469,6 +1581,7 @@ class WordCloudApp(QMainWindow):
             [self.tr_('kwic_context_col'), self.tr_('kwic_position_col')])
         table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         layout.addWidget(table)
 
         status = QLabel(self.tr_('kwic_status_enter'))
@@ -1497,7 +1610,7 @@ class WordCloudApp(QMainWindow):
 
         close_btn = QPushButton(self.tr_('close_btn'))
         close_btn.clicked.connect(dialog.accept)
-        close_btn.setStyleSheet(self._btn_pair('close2'))
+        self._style_btn(close_btn, 'close2')
         layout.addWidget(close_btn)
         dialog.exec_()
 
@@ -1536,7 +1649,7 @@ class WordCloudApp(QMainWindow):
             source_combo.addItem(self.tr_('file_2'), 2)
         form.addWidget(source_combo)
         calc_btn = QPushButton(self.tr_('coll_calc'))
-        calc_btn.setStyleSheet(self._btn_pair('coll'))
+        self._style_btn(calc_btn, 'coll')
         form.addWidget(calc_btn)
         layout.addLayout(form)
 
@@ -1574,7 +1687,7 @@ class WordCloudApp(QMainWindow):
 
         close_btn = QPushButton(self.tr_('close_btn'))
         close_btn.clicked.connect(dialog.accept)
-        close_btn.setStyleSheet(self._btn_pair('close2'))
+        self._style_btn(close_btn, 'close2')
         layout.addWidget(close_btn)
         dialog.exec_()
 
