@@ -2,7 +2,6 @@ import sys
 import os
 import pandas as pd
 import matplotlib.pyplot as plt
-import string
 import pymorphy3
 import re
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
@@ -52,34 +51,32 @@ REF_W, REF_H = 1920, 1000
 
 
 class ScalableImageLabel(QLabel):
-        """QLabel, который сам масштабирует pixmap под свой размер, сохраняя пропорции."""
+    """QLabel, который сам масштабирует pixmap под свой размер, сохраняя пропорции."""
 
-        def __init__(self, parent=None):
-            super().__init__(parent)
-            self._orig = QPixmap()
-            self.setAlignment(Qt.AlignCenter)
-            self.setMinimumSize(80, 80)
-            self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._orig = QPixmap()
+        self.setAlignment(Qt.AlignCenter)
+        self.setMinimumSize(80, 80)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
-        def set_original(self, pixmap: QPixmap):
-            self._orig = pixmap
-            self._rescale()
-    
-        def resizeEvent(self, event):
-            super().resizeEvent(event)
-            self._rescale()
+    def set_original(self, pixmap: QPixmap):
+        self._orig = pixmap
+        self._rescale()
 
-        def _rescale(self):
-            if self._orig.isNull():
-                return
-            w, h = self.width(), self.height()
-            if w < 2 or h < 2:
-                return
-#            w = min(w, 1800)
-#            h = min(h, 1500)
-            super().setPixmap(
-                self._orig.scaled(w, h, Qt.KeepAspectRatio, Qt.SmoothTransformation)
-            )
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._rescale()
+
+    def _rescale(self):
+        if self._orig.isNull():
+            return
+        w, h = self.width(), self.height()
+        if w < 2 or h < 2:
+            return
+        super().setPixmap(
+            self._orig.scaled(w, h, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        )
         
 # ---------- Переводы ----------
 I18N = {
@@ -125,25 +122,56 @@ I18N = {
         'graph_rank': 'Разница в частоте',
         'comparison_group': 'Сравнительный анализ частот',
         'comparison_info': (
-            'Сравнивает частоты слов в двух файлах с помощью:\n'
-            '• Log-likelihood (G²) — стандарт корпусной лингвистики\n'
-            '• χ² Пирсона — классический тест\n'
-            '• log₂ ratio — величина различия (сглаживание add-0.5)\n\n'
+            'Сравнение частоты слов в двух файлах с помощью:\n'
+            '• Log-likelihood (G²) – значимость различий\n'
+            '• χ² Пирсона – независимость появления слова от принадлежности к тексту\n'
+            '• log₂ ratio – величина различия (сглаживание add-0.5)\n\n'
             'Значимые различия (LL ≥ 3.84, p < 0.05) помечаются.'
         ),
-        'btn_comparison': 'Показать сравнение (LL / χ² / log-ratio)',
+                'comparison_help_title': 'Справка – Сравнительный анализ частот',
+        'comparison_help_text': (
+            '<h3>Сравнительный анализ частот</h3>'
+            '<p>Раздел сопоставляет частоты слов в двух текстах и выявляет '
+            'статистически значимые различия.</p>'
+
+            '<h4>1. Log-likelihood (G²)</h4>'
+            '<p>Основная метрика для сравнения корпусов. Показывает, насколько '
+            'наблюдаемые частоты отклоняются от ожидаемых при гипотезе '
+            '«слово одинаково частотно в обоих текстах». '
+            'Пороги (df=1): G² ≥ 3.84 → p &lt; 0.05, ≥ 6.63 → p &lt; 0.01, '
+            '≥ 10.83 → p &lt; 0.001.</p>'
+
+            '<h4>2. χ² Пирсона</h4>'
+            '<p>Классический критерий независимости признаков. Чувствителен '
+            'к малым ожидаемым частотам.'
+            'Используется как дополнительная проверка.</p>'
+
+            '<h4>3. log₂ ratio</h4>'
+            '<p>Величина различия в логарифмической шкале. '
+            '<b>Положительное</b> значение означает, что слово чаще в первом '
+            'тексте, <b>отрицательное</b> – во втором. '
+            'Применяется сглаживание add-0.5, чтобы избежать деления на ноль.</p>'
+
+            '<h4>4. Колонка «Статус»</h4>'
+            '<p><b>«Только в 1» / «Только во 2»</b> – слово встречается только '
+            'в одном тексте.<br>'
+            '<b>«↑ в 1» / «↑ во 2»</b> – статистически значимое превышение '
+            '(LL ≥ 3.84).<br>'
+            '<b>«≈»</b> – различие статистически незначимо.</p>'
+        ),
+        'btn_comparison': 'Показать сравнение',
         'metrics_group': 'Лексическое разнообразие',
         'metrics_info': (
-            'TTR зависит от длины текста — сравнивать напрямую нельзя.\n'
-            'Herdan (ln V / ln N) и Guiraud (V / √N) — нормированные метрики.\n'
-            'Simpson diversity и Shannon entropy — чем выше, тем разнообразнее.'
+            'TTR – отношение кол-ва уникальных слов к общему кол-ву слов в тексте (зависит от длины текста)\n'
+            'Herdan (ln V / ln N) и Guiraud (V / √N) – устраняют зависимость от длины текста\n'
+            'Simpson diversity и Shannon entropy – чем выше показатели, тем разнообразнее лексика'
         ),
         'btn_metrics': 'Показать метрики',
-        'contexts_source_group': 'Исходные тексты (для KWIC и коллокаций)',
+        'contexts_source_group': 'Исходные тексты',
         'source_loaded': '✅ {} ({:,} симв.)',
         'source_not_loaded': 'Текст {} не загружен',
-        'kwic_group': 'KWIC — контексты слова',
-        'kwic_info': 'Показывает вхождения слова с контекстом ±N слов. Использует уже загруженные .txt файлы.',
+        'kwic_group': 'KWIC',
+        'kwic_info': 'Вхождения слова с контекстом ±N слов.',
         'btn_kwic': 'Показать KWIC',
         'kwic_word': 'Слово:',
         'kwic_window': 'Окно (слов):',
@@ -154,8 +182,8 @@ I18N = {
         'kwic_word_required': 'Введите слово',
         'kwic_context_col': 'Контекст',
         'kwic_position_col': 'Позиция',
-        'coll_group': 'Коллокации (биграммы, триграммы)',
-        'coll_info': 'Устойчивые словосочетания, отранжированные по PMI или t-score. Использует уже загруженные .txt файлы.',
+        'coll_group': 'Коллокации',
+        'coll_info': 'Устойчивые словосочетания, отранжированные по PMI или t-score.',
         'btn_coll': 'Показать коллокации',
         'coll_n': 'n-грамма:',
         'coll_bigrams': 'Биграммы (n=2)',
@@ -213,6 +241,44 @@ I18N = {
         'metric_Guiraud': 'Guiraud = V / √N',
         'metric_Simpson': 'Simpson diversity (1−D)',
         'metric_Shannon': 'Shannon entropy (бит)',
+
+        # ---- Справка по метрикам ----
+        'help_btn': 'Справка',
+        'metrics_help_title': 'Справка – Метрики лексического разнообразия',
+        'metrics_help_text': (
+            '<h3>Метрики лексического разнообразия</h3>'
+            '<p>Показывают, насколько богат и разнообразен словарь текста. '
+            'V – число уникальных слов, N – общее число слов (токенов).</p>'
+
+            '<h4>1. TTR = V / N</h4>'
+            '<p><b>Type-Token Ratio.</b> Доля уникальных слов среди всех токенов. '
+            'Просто и наглядно, но <b>сильно зависит от длины текста</b>: '
+            'чем длиннее текст, тем ниже TTR. '
+            '<b>Нельзя сравнивать TTR текстов разной длины напрямую.</b></p>'
+
+            '<h4>2. Herdan = ln V / ln N</h4>'
+            '<p><b>Herdan\'s C.</b> Нормированная версия TTR. '
+            'Устойчива к длине текста, поэтому подходит для сравнения '
+            'текстов разного объёма.</p>'
+
+            '<h4>3. Guiraud = V / √N</h4>'
+            '<p><b>Guiraud\'s R.</b> Нормированная метрика. '
+            'Альтернатива Herdan.</p>'
+
+            '<h4>4. Simpson diversity (1 − D)</h4>'
+            '<p>Вероятность того, что два случайно выбранных токена окажутся '
+            '<b>разными</b> словами. Значения от 0 до 1; чем выше – тем разнообразнее.</p> '
+
+            '<h4>5. Shannon entropy (бит)</h4>'
+            '<p>Мера неопределённости распределения слов. Чем выше энтропия, '
+            'тем труднее предсказать следующее слово и тем разнообразнее текст.</p>'
+
+            '<h4>Почему так много метрик?</h4>'
+            '<p>TTR чувствителен к длине, поэтому его одного недостаточно. '
+            'Herdan и Guiraud дают нормированную оценку, '
+            'Simpson и Shannon – вероятностную и информационную интерпретацию. '
+            'Согласованные значения всех метрик усиливают вывод.</p>'
+        ),
     },
     'en': {
         'window_title': 'LexAnalysis',
@@ -251,30 +317,62 @@ I18N = {
         'graph_pie': 'Total words',
         'graph_bar': 'Unique and shared words',
         'graph_top': 'Top-10 frequent words',
-        'graph_zipf': 'Rank vs frequency comparison',
+        'graph_zipf': 'Rank and frequency comparison',
         'graph_hist': 'Frequency histogram',
         'graph_rank': 'Frequency difference',
         'comparison_group': 'Frequency comparison',
         'comparison_info': (
-            'Compares word frequencies in two files using:\n'
-            '• Log-likelihood (G²) — corpus linguistics standard\n'
-            '• Pearson χ² — classic test\n'
-            '• log₂ ratio — magnitude of difference (add-0.5 smoothing)\n\n'
+            'Comparisons of word frequencies in two files using:\n'
+            '• Log-likelihood (G²) – significance of differences\n'
+            '• Pearson χ² – independence of a words occurrence from its belonging to a text\n'
+            '• log₂ ratio – magnitude of difference (add-0.5 smoothing)\n\n'
             'Significant differences (LL ≥ 3.84, p < 0.05) are marked.'
         ),
-        'btn_comparison': 'Show comparison (LL / χ² / log-ratio)',
+                'comparison_help_title': 'Help – Frequency comparison',
+        'comparison_help_text': (
+            '<h3>Frequency comparison</h3>'
+            '<p>This section compares word frequencies in two texts and reveals '
+            'statistically significant differences.</p>'
+
+            '<h4>1. Log-likelihood (G²)</h4>'
+            '<p>Primary metric for corpus comparison. Shows how much observed '
+            'frequencies deviate from those expected under the hypothesis '
+            '"the word is equally frequent in both texts". '
+            'Thresholds (df=1): G² ≥ 3.84 → p &lt; 0.05, ≥ 6.63 → p &lt; 0.01, '
+            '≥ 10.83 → p &lt; 0.001.</p>'
+
+            '<h4>2. Pearson χ²</h4>'
+            '<p>Classical test of independence.'
+            'Sensitive to small expected frequencies.'
+            'Used as a cross-check.</p>'
+
+            '<h4>3. log₂ ratio</h4>'
+            '<p>Effect size on a log scale. '
+            '<b>Positive</b> value means the word is more frequent in the first '
+            'text, <b>negative</b> – in the second. '
+            'Add-0.5 smoothing is applied to avoid division by zero.</p>'
+
+            '<h4>4. "Status" column</h4>'
+            '<p><b>"Only in 1" / "Only in 2"</b> – the word occurs in only one '
+            'text.<br>'
+            '<b>"↑ in 1" / "↑ in 2"</b> – statistically significant excess '
+            '(LL ≥ 3.84).<br>'
+            '<b>"≈"</b> – difference is not significant.</p>'
+
+        ),
+        'btn_comparison': 'Show comparison',
         'metrics_group': 'Lexical diversity',
         'metrics_info': (
-            'TTR depends on text length — not directly comparable.\n'
-            'Herdan (ln V / ln N) and Guiraud (V / √N) — normalized metrics.\n'
-            'Simpson diversity and Shannon entropy — higher = more diverse.'
+            'TTR – the ratio of the number of unique words to the total number of words in a text (depends on the length of the text)\n'
+            'Herdan (ln V / ln N) and Guiraud (V / √N) – eliminate dependence on text length\n'
+            'Simpson diversity and Shannon entropy – higher = more diverse.'
         ),
         'btn_metrics': 'Show metrics',
-        'contexts_source_group': 'Source texts (for KWIC and collocations)',
+        'contexts_source_group': 'Source texts',
         'source_loaded': '✅ {} ({:,} chars)',
         'source_not_loaded': 'Text {} not loaded',
-        'kwic_group': 'KWIC — word contexts',
-        'kwic_info': 'Shows word occurrences with ±N words of context. Uses already loaded .txt files.',
+        'kwic_group': 'KWIC',
+        'kwic_info': 'Word occurrences with ±N words of context.',
         'btn_kwic': 'Show KWIC',
         'kwic_word': 'Word:',
         'kwic_window': 'Window (words):',
@@ -285,8 +383,8 @@ I18N = {
         'kwic_word_required': 'Enter a word',
         'kwic_context_col': 'Context',
         'kwic_position_col': 'Position',
-        'coll_group': 'Collocations (bigrams, trigrams)',
-        'coll_info': 'Stable word combinations ranked by PMI or t-score. Uses already loaded .txt files.',
+        'coll_group': 'Collocations',
+        'coll_info': 'Stable word combinations ranked by PMI or t-score.',
         'btn_coll': 'Show collocations',
         'coll_n': 'n-gram:',
         'coll_bigrams': 'Bigrams (n=2)',
@@ -344,6 +442,44 @@ I18N = {
         'metric_Guiraud': 'Guiraud = V / √N',
         'metric_Simpson': 'Simpson diversity (1−D)',
         'metric_Shannon': 'Shannon entropy (bits)',
+
+        # ---- Metrics help ----
+        'help_btn': 'Help',
+        'metrics_help_title': 'Help – Lexical diversity metrics',
+        'metrics_help_text': (
+            '<h3>Lexical diversity metrics</h3>'
+            '<p>Show how rich and diverse the vocabulary of a text is. '
+            'V – number of unique words, N – total words (tokens).</p>'
+
+            '<h4>1. TTR = V / N</h4>'
+            '<p><b>Type-Token Ratio.</b> Share of unique words among all tokens. '
+            'Simple and intuitive, but <b>strongly depends on text length</b>: '
+            'longer texts have lower TTR. '
+            '<b>Do not compare TTR across texts of different lengths.</b></p>'
+
+            '<h4>2. Herdan = ln V / ln N</h4>'
+            '<p><b>Herdan\'s C.</b> Normalized version of TTR. '
+            'Stable across text lengths, suitable for comparing '
+            'texts of different sizes.</p>'
+
+            '<h4>3. Guiraud = V / √N</h4>'
+            '<p><b>Guiraud\'s R.</b> Normalized metric. '
+            'Alternative to Herdan.</p>'
+
+            '<h4>4. Simpson diversity (1 − D)</h4>'
+            '<p>Probability that two randomly chosen tokens are '
+            '<b>different</b> words. Values from 0 to 1; higher = more diverse.</p> '
+
+            '<h4>5. Shannon entropy (bits)</h4>'
+            '<p>A measure of uncertainty in word distribution. '
+            'Higher entropy = harder to predict the next word and more diverse text.</p>'
+
+            '<h4>Why so many metrics?</h4>'
+            '<p>TTR is length-sensitive, so it alone is not enough. '
+            'Herdan and Guiraud give a normalized estimate, '
+            'Simpson and Shannon – probabilistic and information-theoretic views. '
+            'Agreement across all metrics strengthens the conclusion.</p>'
+        ),
     },
 }
 
@@ -415,7 +551,7 @@ class WordCloudApp(QMainWindow):
         self.setMinimumSize(1400, 900)
         self._build_ui()
         self.set_style()
-        # ВАЖНО: setExpanding после set_style — QSS может сбрасывать expanding
+        # ВАЖНО: setExpanding после set_style – QSS может сбрасывать expanding
         if hasattr(self, 'tabs'):
             self.tabs.tabBar().setExpanding(True)
         self.on_text_type_changed()
@@ -458,7 +594,13 @@ class WordCloudApp(QMainWindow):
                 background-color: {hover};
             }}
         """)
-   
+
+    def _strip_whats_this(self, dialog):
+        """Убирает нерабочий '?' (What's This) из заголовка диалога."""
+        dialog.setWindowFlags(
+            dialog.windowFlags() & ~Qt.WindowContextHelpButtonHint
+        )
+
     def _current_scale(self):
         if self.isMaximized() or self.isFullScreen():
             screen = self.screen() or QApplication.primaryScreen()
@@ -596,7 +738,6 @@ class WordCloudApp(QMainWindow):
         right_layout = QVBoxLayout(right_panel)
 
         image_label = ScalableImageLabel()
-#        image_label.setMaximumSize(1200, 1000)
         pixmap = QPixmap(resource_path("kirill_and_mephodius.jpg"))
         if not pixmap.isNull():
             image_label.set_original(pixmap)
@@ -759,7 +900,6 @@ class WordCloudApp(QMainWindow):
         v = QVBoxLayout()
         info = QLabel(self.tr_('comparison_info'))
         info.setWordWrap(True)
-        # Шрифт как у кнопок
         info.setFont(QFont(self.font_ui, 10))
         v.addWidget(info)
         btn = QPushButton(self.tr_('btn_comparison'))
@@ -915,7 +1055,6 @@ class WordCloudApp(QMainWindow):
             QScrollArea > QWidget > QWidget {{
                 background-color: {T['window_bg']};
             }}
-            /* ВАЖНО: qproperty-expanding: true; — растягивает табы на всю ширину */
             QTabBar {{
                 qproperty-expanding: true;
                 qproperty-drawBase: false;
@@ -1101,9 +1240,9 @@ class WordCloudApp(QMainWindow):
                 self.file_label2.setText(self.tr_('file_error'))
 
     def _update_stats_labels(self, df, num):
-        total = len(df)
+        total = int(df['F'].sum())
         unique = df['N-грамма'].nunique()
-        most = df.loc[df['F'].idxmax(), 'N-грамма'] if total > 0 else "—"
+        most = df.loc[df['F'].idxmax(), 'N-грамма'] if not df.empty else "—"
         if num == 1:
             self.total_words_label1.setText(self.tr_('stat_total').format(1, total))
             self.unique_words_label1.setText(self.tr_('stat_unique').format(1, unique))
@@ -1119,6 +1258,7 @@ class WordCloudApp(QMainWindow):
             return
         dialog = QDialog(self)
         dialog.setWindowTitle(self.tr_('dialog_export'))
+        self._strip_whats_this(dialog)
         layout = QVBoxLayout(dialog)
         layout.addWidget(QLabel(self.tr_('export_which_file')))
         rb1 = QRadioButton(self.tr_('file_1'))
@@ -1269,7 +1409,8 @@ class WordCloudApp(QMainWindow):
     def show_pie_chart(self):
         def plot_pie(fig, df):
             ax = fig.add_subplot(111)
-            total = len(df)
+            # ИСПРАВЛЕНО: всего токенов = сумма частот, а не число строк
+            total = int(df['F'].sum())
             unique = df['N-грамма'].nunique()
             non_unique = total - unique
             ax.pie([unique, non_unique],
@@ -1293,11 +1434,11 @@ class WordCloudApp(QMainWindow):
         ax = fig.add_subplot(111)
         data = [
             (f'{self.tr_("stat_total").split(":")[0]}\n{self.tr_("file_1")}',
-             len(self.df1), '#2D3A47'),
+             int(self.df1['F'].sum()), '#2D3A47'),
             (f'{self.tr_("stat_unique").split(":")[0]}\n{self.tr_("file_1")}',
              self.df1['N-грамма'].nunique(), '#A8B58A'),
             (f'{self.tr_("stat_total").split(":")[0]}\n{self.tr_("file_2")}',
-             len(self.df2), '#2D3A47'),
+             int(self.df2['F'].sum()), '#2D3A47'),
             (f'{self.tr_("stat_unique").split(":")[0]}\n{self.tr_("file_2")}',
              self.df2['N-грамма'].nunique(), '#A8B58A'),
         ]
@@ -1325,6 +1466,7 @@ class WordCloudApp(QMainWindow):
             return
         dialog = QDialog(self)
         dialog.setWindowTitle(self.tr_('graph_top'))
+        self._strip_whats_this(dialog)
         layout = QVBoxLayout(dialog)
         layout.addWidget(QLabel(self.tr_('choose_file')))
         rb1 = QRadioButton(self.tr_('file_1'))
@@ -1410,6 +1552,7 @@ class WordCloudApp(QMainWindow):
 
         dialog = QDialog(self)
         dialog.setWindowTitle(self.tr_('comparison_group'))
+        self._strip_whats_this(dialog)
         dialog.resize(1200, 700)
         layout = QVBoxLayout(dialog)
 
@@ -1477,14 +1620,24 @@ class WordCloudApp(QMainWindow):
         populate()
 
         btn_row = QHBoxLayout()
+
         export_btn = QPushButton(self.tr_('export_btn'))
         export_btn.clicked.connect(lambda: self._export_comparison(rows))
         self._style_btn(export_btn, 'comparison')
         btn_row.addWidget(export_btn)
+
+        help_btn = QPushButton(self.tr_('help_btn'))
+        help_btn.clicked.connect(self._show_comparison_help)
+        self._style_btn(help_btn, 'metrics')
+        btn_row.addWidget(help_btn)
+
+        btn_row.addStretch()
+
         close_btn = QPushButton(self.tr_('close_btn'))
         close_btn.clicked.connect(dialog.accept)
         self._style_btn(close_btn, 'close2')
         btn_row.addWidget(close_btn)
+
         layout.addLayout(btn_row)
         dialog.exec_()
 
@@ -1500,6 +1653,24 @@ class WordCloudApp(QMainWindow):
         except Exception as e:
             QMessageBox.critical(self, self.tr_('error_title'), str(e))
 
+    def _show_metrics_help(self):
+        """Открывает окно справки по метрикам лексического разнообразия."""
+        msg = QMessageBox(self)
+        msg.setWindowTitle(self.tr_('metrics_help_title'))
+        msg.setTextFormat(Qt.RichText)
+        msg.setText(self.tr_('metrics_help_text'))
+        self._strip_whats_this(msg)
+        msg.exec_()
+
+    def _show_comparison_help(self):
+        """Открывает окно справки по сравнительному анализу частот."""
+        msg = QMessageBox(self)
+        msg.setWindowTitle(self.tr_('comparison_help_title'))
+        msg.setTextFormat(Qt.RichText)
+        msg.setText(self.tr_('comparison_help_text'))
+        self._strip_whats_this(msg)
+        msg.exec_()
+
     def show_metrics_dialog(self):
         if self.df1 is None and self.df2 is None:
             QMessageBox.warning(self, self.tr_('error_title'), self.tr_('error_no_data'))
@@ -1509,6 +1680,7 @@ class WordCloudApp(QMainWindow):
 
         dialog = QDialog(self)
         dialog.setWindowTitle(self.tr_('metrics_group'))
+        self._strip_whats_this(dialog)
         dialog.resize(700, 500)
         layout = QVBoxLayout(dialog)
 
@@ -1538,10 +1710,18 @@ class WordCloudApp(QMainWindow):
         expl = QLabel(self.tr_('metrics_info'))
         expl.setWordWrap(True)
         layout.addWidget(expl)
+
+        btn_row = QHBoxLayout()
+        help_btn = QPushButton(self.tr_('help_btn'))
+        help_btn.clicked.connect(self._show_metrics_help)
+        self._style_btn(help_btn, 'metrics')
+        btn_row.addWidget(help_btn)
+        btn_row.addStretch()
         close_btn = QPushButton(self.tr_('close_btn'))
         close_btn.clicked.connect(dialog.accept)
         self._style_btn(close_btn, 'close2')
-        layout.addWidget(close_btn)
+        btn_row.addWidget(close_btn)
+        layout.addLayout(btn_row)
         dialog.exec_()
 
     def show_kwic_dialog(self):
@@ -1551,6 +1731,7 @@ class WordCloudApp(QMainWindow):
             return
         dialog = QDialog(self)
         dialog.setWindowTitle(self.tr_('kwic_group'))
+        self._strip_whats_this(dialog)
         dialog.resize(1100, 650)
         layout = QVBoxLayout(dialog)
 
@@ -1621,6 +1802,7 @@ class WordCloudApp(QMainWindow):
             return
         dialog = QDialog(self)
         dialog.setWindowTitle(self.tr_('coll_group'))
+        self._strip_whats_this(dialog)
         dialog.resize(900, 650)
         layout = QVBoxLayout(dialog)
 
