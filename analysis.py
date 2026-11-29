@@ -165,17 +165,20 @@ def lexical_metrics(counts) -> dict:
 
 # ---------- KWIC ----------
 
+# «Лексические» токены — только буквы (для коллокаций и лемматизации).
 _TOKEN_RE = re.compile(r"[^\W\d_]+(?:-[^\W\d_]+)*", re.UNICODE)
 
+# «Широкие» токены — буквы и цифры (для KWIC: поиск «12» тоже возможен).
 _KWIC_TOKEN_RE = re.compile(r"[^\W_]+(?:-[^\W_]+)*", re.UNICODE)
 
 
 def tokenize(text: str):
-    """Возвращает список (start_pos, word)."""
+    """Возвращает список (start_pos, word). Только буквенные токены."""
     return [(m.start(), m.group()) for m in _TOKEN_RE.finditer(text)]
 
+
 def kwic_tokenize(text: str):
-    """Возвращает список (start_pos, word)."""
+    """Возвращает список (start_pos, word). Буквы + цифры (для KWIC)."""
     return [(m.start(), m.group()) for m in _KWIC_TOKEN_RE.finditer(text)]
 
 
@@ -183,10 +186,11 @@ def kwic(text: str, query: str, window: int = 5,
          case_sensitive: bool = False, max_results: int = 500):
     """Вхождения query в text с контекстом ±window слов.
 
-    Контекст — «сырой» срез исходного текста, поэтому числа,
-    знаки препинания и прочие не-токенные символы сохраняются.
+    Используется kwic_tokenize, чтобы можно было искать и числа.
+    Контекст — «сырой» срез исходного текста, поэтому знаки препинания,
+    числа и прочие не-токенные символы сохраняются.
     """
-    tokens = tokenize(text)
+    tokens = kwic_tokenize(text)
     if not tokens:
         return []
     words = [w for _, w in tokens]
