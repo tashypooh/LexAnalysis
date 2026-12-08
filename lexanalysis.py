@@ -1877,7 +1877,8 @@ class WordCloudApp(QMainWindow):
         msg = QMessageBox(self)
         msg.setWindowTitle(self.tr_('btn_about'))
         msg.setTextFormat(Qt.RichText)
-        msg.setText(
+        if self.lang == 'ru':
+            text = (
             '<p><b>LexAnalysis 2.0</b></p>'
             '<p>Приложение предназначено для количественного сопоставления '
             'лексики двух текстов (корпусов) и анализа словарного состава '
@@ -1914,6 +1915,44 @@ class WordCloudApp(QMainWindow):
 
             '<p>© 2026</p>'
         )
+        else:
+            text = (
+                '<p><b>LexAnalysis 2.0</b></p>'
+                '<p>The application is designed for quantitative comparison of the '
+                'vocabulary of two texts (corpora) and analysis of the vocabulary '
+                'of each of them. It allows philologists, students and teachers to '
+                'obtain objective statistical characteristics of a text without '
+                'manual data processing.</p>'
+
+                '<p><b>Key features</b></p>'
+                '<ul>'
+                '<li>Data loading from .txt files (with automatic lemmatisation) '
+                'and .xlsx files (pre-computed frequency tables)</li>'
+                '<li>Statistics for each text: total word count, number of unique '
+                'lemmas, most frequent word</li>'
+                '<li>Word clouds: all words, unique words, comparative cloud for '
+                'two texts</li>'
+                '<li>Charts: pie chart, bar chart, top-10 most frequent words, '
+                'frequency distribution, histogram, rank-frequency relationship '
+                '(Zipf\'s law)</li>'
+                '<li>Frequency comparison: log-likelihood (G²), Pearson\'s χ², '
+                'log₂ ratio; filtering of significant differences and word search</li>'
+                '<li>Lexical diversity metrics: TTR, Herdan, Guiraud, Simpson '
+                'diversity, Shannon entropy</li>'
+                '<li>KWIC – word occurrences with ±N words of context</li>'
+                '<li>Collocations: bigrams and trigrams ranked by PMI, t-score '
+                'or frequency</li>'
+                '<li>Export of results to Excel</li>'
+                '<li>Support for Old Russian script</li>'
+                '<li>Theme and language selection</li>'
+                '</ul>'
+
+                '<p><b>Developed by</b></p>'
+                '<p>Students of Izhevsk State Technical University named after '
+                'M.T. Kalashnikov</p>'
+                '<p>© 2026</p>'
+            )
+        msg.setText(text)
         self._strip_whats_this(msg)
         msg.exec_()
 
